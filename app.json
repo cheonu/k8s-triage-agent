@@ -1,0 +1,46 @@
+{
+  "app": {
+    "name": "ShopApp",
+    "slug": "shopapp",
+    "description": "an online shop with card payments and customer chat",
+    "health_note": "A 404 on /robots.txt is expected, and is never a health signal.",
+    "conversation_prefixes": ["customer:", "customer (", "assistant:", "assistant (", "order note:", "chat transcript:"]
+  },
+  "cluster": {
+    "allowed_api_servers": ["https://127.0.0.1:6443", "https://localhost:6443", "https://10.0.0.10:6443"]
+  },
+  "health": {
+    "top_level_fields": ["status", "store", "timezone", "local_time",
+                         "uptime_seconds", "sessions", "carts"],
+    "nested_fields": {
+      "database": ["ok", "orders", "fulfilment_failed"],
+      "checkout": ["ready", "provider", "methods"],
+      "sms": ["sent", "failed"],
+      "email": ["sent", "failed"]
+    },
+    "model_visible_fields": ["status", "timezone", "local_time",
+                             "uptime_seconds", "sessions", "carts",
+                             "database", "checkout", "sms", "email"],
+    "status_field": "status",
+    "status_ok": "ok",
+    "must_be_true": ["database.ok", "checkout.ready"]
+  },
+  "targets": {
+    "production": {
+      "host": "shop.example.com",
+      "health_url": "https://shop.example.com/healthz",
+      "namespace": "shop-production",
+      "workload": "storefront",
+      "container_name": "storefront",
+      "restart_settle_seconds": 1800
+    },
+    "staging": {
+      "host": "staging.shop.example.com",
+      "health_url": "https://staging.shop.example.com/healthz",
+      "namespace": "shop-staging",
+      "workload": "storefront",
+      "container_name": "storefront",
+      "restart_settle_seconds": 1800
+    }
+  }
+}

@@ -1,0 +1,31 @@
+# One watchdog round: grade every target, text on a change, check in when
+# all healthy. Started by triage-round.timer; oneshot, so systemd never runs
+# two rounds at once.
+[Unit]
+Description=K8s triage agent: one watchdog round
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=triage
+Group=triage
+WorkingDirectory=/opt/triage-agent
+Environment=TRIAGE_KUBECONFIG=/opt/triage-agent/kubeconfig
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=KUBECACHEDIR=/opt/triage-agent/runs/kube-cache
+ExecStart=/opt/triage-agent/.venv/bin/python /opt/triage-agent/watch_round.py
+TimeoutStartSec=240
+# Lockdown: the agent may write only to runs/.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/triage-agent/runs
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077

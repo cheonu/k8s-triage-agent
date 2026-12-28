@@ -1,0 +1,29 @@
+# Upload finished days of traces to the GCS bucket, as the add-only writer.
+# gcloud borrows the writer through the VM's triage-watchdog account; no key
+# file exists. CLOUDSDK_CONFIG gives gcloud a folder it is allowed to write.
+[Unit]
+Description=K8s triage agent: upload finished trace days
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=triage
+Group=triage
+WorkingDirectory=/opt/triage-agent
+Environment=CLOUDSDK_CONFIG=/opt/triage-agent/runs/gcloud
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/triage-agent/.venv/bin/python /opt/triage-agent/upload_traces.py
+TimeoutStartSec=600
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/triage-agent/runs
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077

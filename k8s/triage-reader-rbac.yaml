@@ -1,0 +1,133 @@
+# Read-only identities for the incident triage agent.
+#   triage-reader    used from an operator machine
+#   triage-watchdog  used by the scheduled agent on the watchdog VM
+# Both get the same Role. Each has its own token, so either can be revoked
+# without touching the other.
+#
+# What it can do: get and list pods, pod logs, deployments and events,
+# in the two app namespaces only: shop-production and shop-staging.
+# The ServiceAccounts and their token Secrets live in the default namespace.
+# What it cannot do: read secrets, exec into pods, port-forward, create,
+# update, patch or delete anything, or see any other namespace.
+#
+# This file holds no credential. The last object asks Kubernetes to
+# issue a long-lived token; the token itself never appears here.
+#
+# Apply once, from an operator machine, with cluster-admin rights:
+#   kubectl apply -f k8s/triage-reader-rbac.yaml
+# Remove everything it created:
+#   kubectl delete -f k8s/triage-reader-rbac.yaml
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: triage-reader
+  namespace: default
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: triage-watchdog
+  namespace: default
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: triage-reader
+  namespace: shop-production
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: triage-reader
+  namespace: shop-production
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+subjects:
+  - kind: ServiceAccount
+    name: triage-reader
+    namespace: default
+  - kind: ServiceAccount
+    name: triage-watchdog
+    namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: triage-reader
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: triage-reader
+  namespace: shop-staging
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: triage-reader
+  namespace: shop-staging
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+subjects:
+  - kind: ServiceAccount
+    name: triage-reader
+    namespace: default
+  - kind: ServiceAccount
+    name: triage-watchdog
+    namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: triage-reader
+---
+# Long-lived token for triage-reader. This manifest holds no token value:
+# Kubernetes fills in data.token after apply. Revoke the token by deleting
+# this Secret; a new one can be made by applying the file again.
+#   kubectl -n default delete secret triage-reader-token
+apiVersion: v1
+kind: Secret
+metadata:
+  name: triage-reader-token
+  namespace: default
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+  annotations:
+    kubernetes.io/service-account.name: triage-reader
+type: kubernetes.io/service-account-token
+---
+# Long-lived token for triage-watchdog, the copy on the watchdog VM.
+#   kubectl -n default delete secret triage-watchdog-token
+apiVersion: v1
+kind: Secret
+metadata:
+  name: triage-watchdog-token
+  namespace: default
+  labels:
+    app.kubernetes.io/name: k8s-triage-agent
+  annotations:
+    kubernetes.io/service-account.name: triage-watchdog
+type: kubernetes.io/service-account-token
