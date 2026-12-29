@@ -121,6 +121,8 @@ def classify_line(parsed: dict[str, Any],
       keep:  {keep: True,  reason: None,           timestamp}
       drop:  {keep: False, reason: "unparseable",  timestamp}
       drop:  {keep: False, reason: "conversation", timestamp}
+      drop:  {keep: False, reason: "debug_or_trace", timestamp}
+      drop:  {keep: False, reason: "access_ok",    timestamp}
     """
     def decision(keep: bool, reason: str | None) -> dict[str, Any]:
         return {"keep": keep, "reason": reason, "timestamp": parsed["timestamp"]}
@@ -129,6 +131,8 @@ def classify_line(parsed: dict[str, Any],
         return decision(False, "unparseable")        
     if parsed["message"].strip().casefold().startswith(prefixes):
         return decision(False, "conversation") 
+    if parsed["level"] in ("TRACE", "DEBUG"):
+        return decision(False, "debug_or_trace")
     if parsed["source"] == "uvicorn.access" and parsed["status"] in  range (200, 300):
         return decision(False, "access_ok")
     return decision(True, None) 
@@ -197,6 +201,7 @@ def read_logs(lines: list[str], *, collected_at: str, tail_cap: int = 100,
     kept = []
     dropped = []
     access_ok_times = []
+    debug_count = 0          # counted only: hundreds per hour, never listed
 
     for line in lines:
         parsed = parse_line(line)
@@ -204,6 +209,8 @@ def read_logs(lines: list[str], *, collected_at: str, tail_cap: int = 100,
         if not decision["keep"]:
             if decision["reason"] == "access_ok":
                 access_ok_times.append(decision["timestamp"])
+            elif decision["reason"] == "debug_or_trace":
+                debug_count += 1
             else:
                 dropped.append({"reason": decision["reason"], "timestamp": decision["timestamp"]})
             continue
@@ -236,6 +243,8 @@ def read_logs(lines: list[str], *, collected_at: str, tail_cap: int = 100,
         kept_records.append(record)
         masks_applied += count
     dropped_by_reason = dict(Counter(d["reason"] for d in dropped))
+    if debug_count:
+        dropped_by_reason["debug_or_trace"] = debug_count
     summary = summarize_access(access_ok_times)
     if summary["count"]:
         dropped_by_reason["access_ok"] = summary["count"]

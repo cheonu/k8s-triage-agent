@@ -3,6 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from current_app import APP  # noqa: E402
 from log_reader import classify_line, parse_line  # noqa: E402
 
 TS = "2026-12-11T15:33:29.123456789Z"
@@ -43,6 +44,20 @@ class ClassifyLineTests(unittest.TestCase):
                     "chat transcript: Is it 12 Elm Street"):
             self.assertEqual(classify_line(record(msg)),
                              dropped("conversation"), msg)
+    def test_debug_and_trace_dropped(self):
+        for level in ("DEBUG", "TRACE"):
+            self.assertEqual(classify_line(record("Linking A -> B", level)),
+                             dropped("debug_or_trace"), level)
+
+    def test_info_and_above_kept(self):
+        for level in ("INFO", "WARNING", "ERROR", "CRITICAL"):
+            self.assertTrue(classify_line(record("pipeline started", level))["keep"], level)
+
+    def test_debug_conversation_counts_as_conversation(self):
+        prefix = APP.app.conversation_prefixes[0] if APP.app.conversation_prefixes else "caller:"
+        self.assertEqual(classify_line(record(prefix + " XXX", "DEBUG")),
+                         dropped("conversation"))
+
     def test_case_and_leading_space(self):
         self.assertEqual(classify_line(record("  Customer: XXX")),
                          dropped("conversation"))

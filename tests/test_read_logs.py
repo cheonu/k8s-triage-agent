@@ -229,5 +229,19 @@ class AccessLogTests(unittest.TestCase):
         self.assertTrue(invariant(r))
 
 
+
+
+class DebugNoiseTests(unittest.TestCase):
+    def test_debug_lines_are_counted_not_listed_or_kept(self):
+        lines = [line(i, f"Linking P{i} -> Q{i}", "DEBUG") for i in range(30)]
+        lines.append(line(40, "database connection refused", "ERROR"))
+        record = run(lines, tail_cap=1)
+        self.assertEqual([k["message"] for k in record["kept"]],
+                         ["database connection refused"])
+        self.assertEqual(record["lines_beyond_cap"], 0)
+        self.assertEqual(record["dropped"], [])
+        self.assertEqual(record["dropped_by_reason"], {"debug_or_trace": 30})
+        self.assertTrue(invariant(record))
+
 if __name__ == "__main__":
     unittest.main()
